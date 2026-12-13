@@ -297,7 +297,7 @@ upstream auction_servers {
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/whoknows1409/DOAS-DC-Project.git
+git clone https://github.com/Dazaiful71/DOAS-DC-Project.git
 cd DOAS-DC-Project
 ```
 
@@ -905,7 +905,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 ## 📞 Support & Contact
 
 - **GitHub**: [@whoknows1409](https://github.com/whoknows1409)
-- **Issues**: [GitHub Issues](https://github.com/whoknows1409/DOAS-DC-Project/issues)
+- **Issues**: [GitHub Issues](https://github.com/Dazaiful71/DOAS-DC-Project/issues)
 
 ---
 
@@ -913,7 +913,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 **Omkar Bhoir**
 - GitHub: [@whoknows1409](https://github.com/whoknows1409)
-- Project Repository: [DOAS - Distributed Online Auction System](https://github.com/whoknows1409/DOAS-DC-Project)
+- Project Repository: [DOAS - Distributed Online Auction System](https://github.com/Dazaiful71/DOAS-DC-Project)
 
 ---
 
