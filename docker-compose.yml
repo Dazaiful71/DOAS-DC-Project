@@ -1,134 +1,127 @@
-version: '3.8'
+# DOAS: three coordinated auction nodes behind an nginx edge.
+#   docker compose up -d --build                -> http://localhost
+#   docker compose --profile tls up -d --build  -> automatic HTTPS for $DOMAIN via Caddy (set WEB_PORT=8080)
+
+x-node: &node
+  build: ./backend
+  restart: unless-stopped
+  volumes:
+    - uploads:/app/uploads
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  networks: [doas]
+
+x-node-env: &node-env
+  DB_HOST: postgres
+  DB_NAME: ${POSTGRES_DB:-auctiondb}
+  DB_USER: ${POSTGRES_USER:-auctionuser}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-auctionpass}
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+  JWT_SECRET: ${JWT_SECRET:-change-me-in-production-this-is-a-dev-only-secret-0123456789}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173}
+  GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+  GEMINI_FAST_MODEL: ${GEMINI_FAST_MODEL:-gemini-3.5-flash-lite}
+  SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+  UPLOAD_DIR: /app/uploads
 
 services:
   postgres:
-    image: postgres:15
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: auctiondb
-      POSTGRES_USER: auctionuser
-      POSTGRES_PASSWORD: auctionpass
-    ports:
-      - "5433:5432"
+      POSTGRES_DB: ${POSTGRES_DB:-auctiondb}
+      POSTGRES_USER: ${POSTGRES_USER:-auctionuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-auctionpass}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - auction-network
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [doas]
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ["sh", "-c", "exec redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass $$REDIS_PASSWORD}"]
     volumes:
-      - redis_data:/data
-    networks:
-      - auction-network
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a $$REDIS_PASSWORD} ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [doas]
 
-  nginx:
-    image: nginx:alpine
+  auction-server-1:
+    <<: *node
+    environment:
+      <<: *node-env
+      SERVER_ID: 1
+      SERVER_PORT: 8081
+      NODE_HOST: auction-server-1
+      RMI_PORT: 1101
+      PEER_SERVERS: "2@auction-server-2:1102,3@auction-server-3:1103"
+
+  auction-server-2:
+    <<: *node
+    environment:
+      <<: *node-env
+      SERVER_ID: 2
+      SERVER_PORT: 8082
+      NODE_HOST: auction-server-2
+      RMI_PORT: 1102
+      PEER_SERVERS: "1@auction-server-1:1101,3@auction-server-3:1103"
+
+  auction-server-3:
+    <<: *node
+    environment:
+      <<: *node-env
+      SERVER_ID: 3
+      SERVER_PORT: 8083
+      NODE_HOST: auction-server-3
+      RMI_PORT: 1103
+      PEER_SERVERS: "1@auction-server-1:1101,2@auction-server-2:1102"
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
     ports:
-      - "80:80"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./frontend/build:/usr/share/nginx/html
-      - uploads_data:/app/uploads
+      - "${WEB_PORT:-80}:80"
     depends_on:
       - auction-server-1
       - auction-server-2
       - auction-server-3
-    networks:
-      - auction-network
+    networks: [doas]
 
-  auction-server-1:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: docker
-      SERVER_ID: 1
-      SERVER_PORT: 8081
-      RMI_PORT: 1101
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: auctiondb
-      DB_USER: auctionuser
-      DB_PASSWORD: auctionpass
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      PEER_SERVERS: "auction-server-2:1102,auction-server-3:1103"
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
-      - "8081:8081"
-      - "1101:1101"
+      - "80:80"
+      - "443:443"
     volumes:
-      - uploads_data:/app/uploads
-    depends_on:
-      - postgres
-      - redis
-    networks:
-      - auction-network
-
-  auction-server-2:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    environment:
-      SPRING_PROFILES_ACTIVE: docker
-      SERVER_ID: 2
-      SERVER_PORT: 8082
-      RMI_PORT: 1102
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: auctiondb
-      DB_USER: auctionuser
-      DB_PASSWORD: auctionpass
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      PEER_SERVERS: "auction-server-1:1101,auction-server-3:1103"
-    ports:
-      - "8082:8082"
-      - "1102:1102"
-    volumes:
-      - uploads_data:/app/uploads
-    depends_on:
-      - postgres
-      - redis
-    networks:
-      - auction-network
-
-  auction-server-3:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    environment:
-      SPRING_PROFILES_ACTIVE: docker
-      SERVER_ID: 3
-      SERVER_PORT: 8083
-      RMI_PORT: 1103
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: auctiondb
-      DB_USER: auctionuser
-      DB_PASSWORD: auctionpass
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      PEER_SERVERS: "auction-server-1:1101,auction-server-2:1102"
-    ports:
-      - "8083:8083"
-      - "1103:1103"
-    volumes:
-      - uploads_data:/app/uploads
-    depends_on:
-      - postgres
-      - redis
-    networks:
-      - auction-network
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [web]
+    networks: [doas]
 
 volumes:
-  postgres_data:
-  redis_data:
-  uploads_data:
+  pgdata:
+  redisdata:
+  uploads:
+  caddydata:
 
 networks:
-  auction-network:
-    driver: bridge
+  doas:

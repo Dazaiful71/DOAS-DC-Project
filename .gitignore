@@ -32,6 +32,8 @@ lerna-debug.log*
 
 # Frontend Build
 frontend/build/
+frontend/dist/
+mcp-server/dist/
 frontend/.env.local
 frontend/.env.development.local
 frontend/.env.test.local
@@ -72,7 +74,7 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
-db/
+/db/
 postgres-data/
 redis-data/
 
@@ -86,6 +88,7 @@ uploads/*
 # Environment Variables
 # ============================================
 .env
+!.env.example
 .env.local
 .env.development.local
 .env.test.local

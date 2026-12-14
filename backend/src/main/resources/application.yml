@@ -1,62 +1,97 @@
 spring:
   application:
-    name: distributed-auction-system
-  
+    name: doas
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:auctiondb}
     username: ${DB_USER:auctionuser}
     password: ${DB_PASSWORD:auctionpass}
-    driver-class-name: org.postgresql.Driver
-  
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+      minimum-idle: 2
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
-    show-sql: false
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-        format_sql: true
-  
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
   data:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       timeout: 2000ms
-      lettuce:
-        pool:
-          max-active: 8
-          max-idle: 8
-          min-idle: 0
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 10MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
 
 server:
   port: ${SERVER_PORT:8081}
-  servlet:
-    context-path: /
+  forward-headers-strategy: framework
+  shutdown: graceful
+  error:
+    include-message: always
 
-# Custom application properties
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
 app:
-  server:
+  node:
     id: ${SERVER_ID:1}
-    rmi:
-      port: ${RMI_PORT:1101}
-    peers: ${PEER_SERVERS:localhost:1102}
-  
-  coordination:
-    heartbeat:
-      interval: 5000
-      timeout: 15000
-    election:
-      timeout: 10000
-    replication:
-      factor: 3
-      timeout: 5000
+    host: ${NODE_HOST:localhost}
+    rmi-port: ${RMI_PORT:1101}
+    # comma-separated id@host:port, e.g. 2@auction-server-2:1102,3@auction-server-3:1103
+    peers: ${PEER_SERVERS:}
+  cluster:
+    heartbeat-ms: 2000
+    heartbeat-misses: 3
+    election-timeout-ms: 3000
+    leader-lease-ms: 8000
+    clock-sync-ms: 30000
+    settlement-ms: 5000
+    two-pc-timeout-ms: 3000
+  security:
+    jwt-secret: ${JWT_SECRET:change-me-in-production-this-is-a-dev-only-secret-0123456789}
+    jwt-ttl-hours: ${JWT_TTL_HOURS:72}
+    cors-origins: ${CORS_ORIGINS:http://localhost,http://localhost:5173,http://localhost:3000}
+    rate-limit-per-minute: ${RATE_LIMIT_PER_MINUTE:240}
+    bid-rate-limit-per-minute: ${BID_RATE_LIMIT_PER_MINUTE:40}
+  auction:
+    anti-snipe-window-seconds: ${ANTI_SNIPE_WINDOW_SECONDS:120}
+    anti-snipe-extension-seconds: ${ANTI_SNIPE_EXTENSION_SECONDS:120}
+    platform-fee-percent: ${PLATFORM_FEE_PERCENT:5}
+    welcome-credit: ${WELCOME_CREDIT:25000}
+    seed-demo-data: ${SEED_DEMO_DATA:true}
+  uploads:
+    dir: ${UPLOAD_DIR:uploads}
+  ai:
+    google-api-key: ${GOOGLE_AI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-3.5-flash}
+    gemini-fast-model: ${GEMINI_FAST_MODEL:gemini-3.5-flash-lite}
+    agent-interval-ms: ${AI_AGENT_INTERVAL_MS:10000}
 
 logging:
   level:
-    com.auction.system: DEBUG
-    org.springframework.web.socket: DEBUG
+    root: INFO
+    com.auction.system: INFO
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
-    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
-  file:
-    name: logs/auction-system.log
+    console: "%d{HH:mm:ss.SSS} %-5level [node-${SERVER_ID:1}] %logger{24} - %msg%n"
