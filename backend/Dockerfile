@@ -2,9 +2,9 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml lombok.config ./
-RUN --mount=type=cache,target=/root/.m2 mvn -q -B dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -q -B dependency:go-offline
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 mvn -q -B -DskipTests package
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -q -B -DskipTests package
 
 # ---- run ---------------------------------------------------------------
 FROM eclipse-temurin:21-jre

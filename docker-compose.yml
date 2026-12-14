@@ -3,6 +3,8 @@
 #   docker compose --profile tls up -d --build  -> automatic HTTPS for $DOMAIN via Caddy (set WEB_PORT=8080)
 
 x-node: &node
+  # One image for all three nodes; the Maven cache is locked so parallel builds download once.
+  image: doas-backend:latest
   build: ./backend
   restart: unless-stopped
   volumes:
