@@ -110,7 +110,7 @@ Each node has a Docker health check on its actuator endpoint; `docker compose ps
 ## Things to know
 
 - **Sticky WebSockets.** nginx routes `/ws` by client IP so a socket stays on one node. Every node relays every event through Redis, so it doesn't matter which one.
-- **Behind another proxy or a CDN.** Forward `X-Forwarded-For` and allow WebSocket upgrades on `/ws`. Rate limits and fraud checks use the forwarded client IP.
+- **Client addresses and proxies.** Rate limits and fraud checks key on the client's IP. nginx works it out itself and believes `X-Forwarded-For` only from proxies on a private network (the bundled Caddy, a Cloudflare Tunnel container), so a visitor can't fake an address to dodge the limits. If you put another proxy or CDN in front with a public address, such as Cloudflare's orange-cloud DNS proxy, add its IP ranges as `set_real_ip_from` lines in `nginx/nginx.conf`; otherwise every visitor appears to come from the proxy. Allow WebSocket upgrades on `/ws`.
 - **More nodes.** Copy an `auction-server-N` block in `docker-compose.yml`, give it a new `SERVER_ID` and `RMI_PORT`, add it to every node's `PEER_SERVERS` and to the `upstream` in `nginx/nginx.conf`.
 - **Gemini costs.** The interactive features use the cheaper flash-lite model. Agents wake every 10 s (`AI_AGENT_INTERVAL_MS`) but only ask Gemini when the price changed, in an auction's last 5 minutes, or every 5 minutes otherwise, and never while they're winning. Leave the key empty to run entirely on the rule-based fallbacks.
 - **Money is simulated.** There are no payment rails. Wiring in a real gateway means replacing `WalletService.deposit/withdraw` and the escrow release in `OrderService`.
