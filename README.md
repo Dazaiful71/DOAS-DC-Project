@@ -192,7 +192,7 @@ The login page has one-click buttons for the first three. Demo users start with 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph Clients
         B["Browser<br/>React 19 SPA"]
         M["AI assistant<br/>via MCP server"]
