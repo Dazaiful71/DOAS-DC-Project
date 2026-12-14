@@ -138,14 +138,24 @@ public class BidService {
         a.setFenceToken(fence);
 
         boolean extended = false;
-        long window = props.auction().antiSnipeWindowSeconds();
-        if (!placed.isEmpty() && Duration.between(now, a.getEndTime()).getSeconds() < window) {
+        var rules = props.auction();
+        if (!placed.isEmpty() && extendsDeadline(Duration.between(now, a.getEndTime()).getSeconds(),
+                rules.antiSnipeWindowSeconds(), a.getExtensionCount(), rules.antiSnipeMaxExtensions())) {
             a.setEndTime(a.getEndTime().plusSeconds(props.auction().antiSnipeExtensionSeconds()));
             a.setExtensionCount(a.getExtensionCount() + 1);
             extended = true;
         }
         auctions.save(a);
         return new Applied(a, placed, out, extended, previousLeader);
+    }
+
+    /**
+     * Anti-snipe: a bid inside the closing window pushes the deadline back, but only up to
+     * {@code maxExtensions} times (0 = no limit), so a bidding war cannot keep an auction open forever.
+     */
+    static boolean extendsDeadline(long secondsLeft, long windowSeconds, int extensionsSoFar, int maxExtensions) {
+        if (secondsLeft >= windowSeconds) return false;
+        return maxExtensions <= 0 || extensionsSoFar < maxExtensions;
     }
 
     /** Buy-now: records the purchase and ends the auction; the coordinator settles it through 2PC. */

@@ -78,6 +78,8 @@ app:
   auction:
     anti-snipe-window-seconds: ${ANTI_SNIPE_WINDOW_SECONDS:120}
     anti-snipe-extension-seconds: ${ANTI_SNIPE_EXTENSION_SECONDS:120}
+    # After this many extensions the deadline stays fixed (0 = no limit).
+    anti-snipe-max-extensions: ${ANTI_SNIPE_MAX_EXTENSIONS:10}
     platform-fee-percent: ${PLATFORM_FEE_PERCENT:5}
     welcome-credit: ${WELCOME_CREDIT:25000}
     seed-demo-data: ${SEED_DEMO_DATA:true}

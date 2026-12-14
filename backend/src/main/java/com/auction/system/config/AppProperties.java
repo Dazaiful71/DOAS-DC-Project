@@ -38,7 +38,8 @@ public record AppProperties(Node node, Cluster cluster, Security security, Aucti
         }
     }
 
-    public record Auction(int antiSnipeWindowSeconds, int antiSnipeExtensionSeconds, BigDecimal platformFeePercent,
+    public record Auction(int antiSnipeWindowSeconds, int antiSnipeExtensionSeconds, int antiSnipeMaxExtensions,
+                          BigDecimal platformFeePercent,
                           BigDecimal welcomeCredit, boolean seedDemoData) {}
 
     public record Uploads(String dir) {}
