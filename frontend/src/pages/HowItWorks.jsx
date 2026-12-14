@@ -19,7 +19,7 @@ export default function HowItWorks() {
 
       <div className="mt-14 grid sm:grid-cols-2 gap-x-12 gap-y-12">
         <Point icon={Gavel} title="Proxy bidding">Enter the most you'd pay. We bid on your behalf, one increment at a time, only as far as needed to keep you in front. Nobody else sees your maximum, and if two maximums tie, the earlier bid wins.</Point>
-        <Point icon={Timer} title="No sniping">A bid in the final two minutes adds two minutes to the clock. Auctions end when the bidding actually stops, not when someone's script fires. After ten extensions the deadline holds, so no bidding war runs forever.</Point>
+        <Point icon={Timer} title="No sniping">A bid in the final two minutes adds two minutes to the clock. Auctions end when the bidding actually stops, not when someone's script fires.</Point>
         <Point icon={ShieldCheck} title="Escrow">When you win, the money moves into escrow. The seller ships, you confirm it arrived, and only then are they paid. If something's wrong, open a dispute and the funds stay put.</Point>
         <Point icon={Clock} title="Increments">Bids step up by ₹10 under ₹500, ₹25 under ₹2,000, ₹100 under ₹10,000, ₹250 under ₹50,000, ₹500 under ₹2 lakh, and ₹1,000 above that, unless the seller sets their own.</Point>
       </div>

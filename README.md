@@ -57,7 +57,7 @@ A real-time auction marketplace running on three equal servers. Bids are ordered
 **🔨 A real marketplace**
 
 - Proxy bidding with secret maximums
-- Anti-sniping: late bids extend the clock (up to 10 times)
+- Anti-sniping: late bids extend the clock
 - Reserve prices and buy it now
 - Wallet with holds, escrow and payouts
 - Orders: ship, confirm, dispute, rate
@@ -433,7 +433,7 @@ stateDiagram-v2
     [*] --> ACTIVE: listed
     PENDING_REVIEW --> ACTIVE: admin approves
     PENDING_REVIEW --> REJECTED: admin rejects
-    ACTIVE --> ACTIVE: bid in last 2 min extends +2 min (max 10x)
+    ACTIVE --> ACTIVE: bid in last 2 min extends +2 min
     ACTIVE --> SOLD: 2PC commit, reserve met
     ACTIVE --> UNSOLD: 2PC commit, no bids or reserve not met
     ACTIVE --> SOLD: buy it now
@@ -483,7 +483,7 @@ The console's **Cluster** page has buttons for each of these, and you can watch 
 | Kill the coordinator | Console → Crash for 30s on the ⭐ node, or `docker compose stop auction-server-3` | Missed heartbeats → election → new coordinator at a higher epoch. Bidding keeps working. |
 | Zero-downtime deploy | `./manage.sh rolling` | Each node replaced in turn, leadership moves, no failed requests. |
 | Race for the same price | Two browsers, two users, same amount, same second | Exactly one bid accepted at that price; the other gets "Minimum bid is …". |
-| Snipe | Bid inside the last 2 minutes | The countdown jumps back up and "extended" appears. After 10 extensions the deadline stays fixed. |
+| Snipe | Bid inside the last 2 minutes | The countdown jumps back up and "extended" appears. |
 | Close during a crash | Crash a follower while a lot is closing | The 2PC aborts (missing vote) and the lot settles on the next pass. |
 | Clock drift | Console → Sync clocks | Per-node offsets and corrections in the event log. |
 
