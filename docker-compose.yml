@@ -7,6 +7,8 @@ x-node: &node
   image: doas-backend:latest
   build: ./backend
   restart: unless-stopped
+  # Each JVM sizes its heap to 70% of this, so three nodes fit on a small free-tier VM.
+  mem_limit: ${NODE_MEM_LIMIT:-768m}
   volumes:
     - uploads:/app/uploads
   depends_on:
@@ -27,6 +29,9 @@ x-node-env: &node-env
   GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
   GEMINI_FAST_MODEL: ${GEMINI_FAST_MODEL:-gemini-3.5-flash-lite}
   SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+  RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-240}
+  BID_RATE_LIMIT_PER_MINUTE: ${BID_RATE_LIMIT_PER_MINUTE:-40}
+  AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
   UPLOAD_DIR: /app/uploads
 
 services:
@@ -104,6 +109,40 @@ services:
       - auction-server-3
     networks: [doas]
 
+  # Monitoring: Prometheus scrapes every node, Grafana shows the "DOAS cluster" dashboard at /grafana/.
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    networks: [doas]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/doas.json
+      GF_USERS_DEFAULT_THEME: dark
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on: [prometheus]
+    networks: [doas]
+
   caddy:
     image: caddy:2-alpine
     profiles: ["tls"]
@@ -124,6 +163,8 @@ volumes:
   redisdata:
   uploads:
   caddydata:
+  promdata:
+  grafanadata:
 
 networks:
   doas:
