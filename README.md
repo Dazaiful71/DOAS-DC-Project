@@ -8,6 +8,10 @@
 
 A real-time auction marketplace running on three equal servers. Bids are ordered with Lamport clocks, guarded by fenced distributed locks, and every auction is settled with two-phase commit, so a server can crash mid-auction and the hammer price is still right. On top sits a Gemini layer: it writes your listing from a photo, prices items against real sales, searches in plain English, bids for you within a budget, explains fraud cases and answers questions about the cluster.
 
+<a href="#live-demo"><img src="https://img.shields.io/badge/▶_Live_demo-open_it-e9b949?style=for-the-badge" alt="Live demo" /></a>
+&nbsp;
+<a href="#proven-under-load-and-chaos"><img src="https://img.shields.io/badge/0_of_8,460-acknowledged_bids_lost-3ddc97?style=for-the-badge" alt="0 of 8,460 acknowledged bids lost" /></a>
+
 [![CI](https://github.com/Dazaiful71/DOAS-DC-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/Dazaiful71/DOAS-DC-Project/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-e9b949?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4-6db33f?logo=springboot&logoColor=white)
@@ -16,11 +20,24 @@ A real-time auction marketplace running on three equal servers. Bids are ordered
 ![Redis](https://img.shields.io/badge/Redis-7-dc382d?logo=redis&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Google_Gemini-8e75b2?logo=googlegemini&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-45_passing-3ddc97?logo=junit5&logoColor=white)
+![Testcontainers](https://img.shields.io/badge/Testcontainers-real_Postgres_%2B_Redis-291a3f?logo=testcontainers&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-metrics-e6522c?logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-dashboard-f46800?logo=grafana&logoColor=white)
+![k6](https://img.shields.io/badge/k6-load_%2B_chaos-7d64ff?logo=k6&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-b3aacb)
 
 <br />
 
 <img src="docs/screenshots/home.jpg" alt="DOAS home page with a live lot, countdown and bid ticker" width="100%" />
+
+<br />
+
+| 🔨 Bids accepted under fire | ⚡ Median bid latency | 💀 Nodes killed mid-run | 🗳️ New leader agreed in | ✅ Invariants held | 🧾 Acknowledged bids lost |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| **5,478** in 3 min | **218 ms** | **4** (2 leaders) | **12.5 – 14.9 s** | **16 / 16** | **0** of 8,460 |
+
+<sub>60 simulated bidders against all three nodes on one laptop, while a script <code>kill -9</code>'d a server every 20 seconds. Reproduce it with <code>loadtest/run.sh</code>; details in <a href="#proven-under-load-and-chaos">Proven under load and chaos</a>.</sub>
 
 </div>
 
@@ -28,6 +45,7 @@ A real-time auction marketplace running on three equal servers. Bids are ordered
 
 ## Contents
 
+- [Live demo](#live-demo)
 - [What's inside](#whats-inside)
 - [Tour](#tour)
 - [Run it in two minutes](#run-it-in-two-minutes)
@@ -37,6 +55,8 @@ A real-time auction marketplace running on three equal servers. Bids are ordered
 - [AI, powered by Gemini](#ai-powered-by-gemini)
 - [Marketplace rules](#marketplace-rules)
 - [Break it on purpose](#break-it-on-purpose)
+- [Proven under load and chaos](#proven-under-load-and-chaos)
+- [Observability](#observability)
 - [Data model](#data-model)
 - [MCP server: let an AI assistant bid](#mcp-server-let-an-ai-assistant-bid)
 - [API](#api)
@@ -45,6 +65,21 @@ A real-time auction marketplace running on three equal servers. Bids are ordered
 - [Project layout](#project-layout)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
+
+---
+
+## Live demo
+
+> **[Open the live demo](https://excitement-scanned-gym-survivors.trycloudflare.com)** · sign in as `aarav` / `Demo@12345`, or press **Cluster** in the top bar and crash a server yourself.
+
+The demo is the same `docker compose up` as below, running all three nodes, Postgres, Redis, Prometheus and Grafana. Things to try in the first two minutes:
+
+1. **[Cluster](https://excitement-scanned-gym-survivors.trycloudflare.com/cluster)**: press *Crash for 20 seconds* on the node marked Leader. Watch the others miss its heartbeats, call an election and agree on a new leader, while bids keep landing.
+2. Open any lot and bid. The price rolls like an auction-house board, and the count of people watching is live across all three servers.
+3. On a sold lot, press **Replay every bid** to play the auction back in the exact order the cluster accepted the bids.
+4. **[Grafana](https://excitement-scanned-gym-survivors.trycloudflare.com/grafana/d/doas-cluster)**: bid latency, lock waits, 2PC outcomes and elections, per node.
+
+Play money only; nothing real is charged. The demo is a free tunnel, so it can be down while the host machine is off. [Deploying](#deploying) shows how to run your own copy for free, permanently.
 
 ---
 
@@ -97,11 +132,61 @@ A real-time auction marketplace running on three equal servers. Bids are ordered
 
 </td>
 </tr>
+<tr>
+<td valign="top">
+
+**🧪 Proven, not promised**
+
+- 45 tests, integration tests on real Postgres and Redis
+- k6 load test with 60 bidders
+- Chaos script that `kill -9`s nodes mid-run
+- 16 SQL invariants checked afterwards
+- Every acknowledged bid verified in the database
+
+</td>
+<td valign="top">
+
+**📈 Observable**
+
+- Prometheus metrics on every node
+- Grafana dashboard provisioned on start
+- Bid latency and lock-wait percentiles
+- 2PC outcomes, elections, failures
+- Public live cluster page
+
+</td>
+<td valign="top">
+
+**🎬 Live and visual**
+
+- Prices roll like an auction-house board
+- "N here now", counted across nodes
+- Bid replay in fencing-token order
+- Brass ring when a late bid extends the clock
+- Crash a server from the browser
+
+</td>
+</tr>
 </table>
 
 ---
 
 ## Tour
+
+### New: watch the cluster, replay the bidding
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/cluster-live.jpg" alt="Public live cluster page" /><br /><sub><b>The three servers behind every bid.</b> Public page: heartbeats between nodes, the leader, epochs, Lamport clocks, a plain-English event log, the 2PC vote ledger and a crash button on every node.</sub></td>
+<td width="50%"><img src="docs/screenshots/cluster-crash.jpg" alt="A crashed leader and the election that followed" /><br /><sub><b>Crash the leader.</b> Node 3 stops answering heartbeats; nodes 1 and 2 notice, hold a Bully election and node 2 takes over at the next epoch.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/replay.jpg" alt="Bid replay" /><br /><sub><b>Replay every bid.</b> Play an auction back at 1×, 4× or 16×, or scrub through it. Each bid shows the node that took it and its Lamport time.</sub></td>
+<td><img src="docs/screenshots/grafana.jpg" alt="Grafana dashboard during a chaos run" /><br /><sub><b>Grafana during a chaos run.</b> Bids per second per node, latency percentiles, lock waits, 2PC outcomes and the leader changing as nodes are killed.</sub></td>
+</tr>
+</table>
+
+### The marketplace
 
 <table>
 <tr>
@@ -216,6 +301,11 @@ flowchart TB
 
     G["Google Gemini<br/>flash-lite + flash"]
 
+    subgraph Obs["Observability"]
+        PR["Prometheus<br/>scrapes every 5 s"]
+        GF["Grafana<br/>/grafana/"]
+    end
+
     B --> C --> N
     M --> N
     N --> A1 & A2 & A3
@@ -225,9 +315,12 @@ flowchart TB
     A1 & A2 & A3 --> P
     A1 & A2 & A3 --> R
     A1 & A2 & A3 --> G
+    PR -. "/actuator/prometheus" .-> A1 & A2 & A3
+    GF --> PR
+    N -. "/grafana/" .-> GF
 ```
 
-**Every node is the same build** and serves any request. One of them is elected coordinator and also runs the jobs that must happen exactly once: closing auctions through 2PC, Berkeley clock sync, the fraud sweep and AI agent ticks. If it dies, another node takes the job within about six seconds.
+**Every node is the same build** and serves any request. One of them is elected coordinator and also runs the jobs that must happen exactly once: closing auctions through 2PC, Berkeley clock sync, the fraud sweep and AI agent ticks. If it dies, the others notice after three missed heartbeats (6 s), wait out its lease (up to 8 s) and elect a new one: 12.5 to 14.9 s in the [chaos runs](#proven-under-load-and-chaos). Bidding never waits for this; only the closing jobs do.
 
 | Layer | Technology |
 |---|---|
@@ -237,7 +330,9 @@ flowchart TB
 | Storage | PostgreSQL 16 (full-text search with `tsvector`), Redis 7 |
 | AI | Google Gemini over REST: structured JSON output, vision, function calling |
 | Edge | nginx 1.29, optional Caddy 2 for HTTPS |
-| Delivery | Multi-stage Docker builds, Docker Compose, GitHub Actions |
+| Observability | Micrometer, Prometheus 3, Grafana 11 (dashboard provisioned as code) |
+| Testing | JUnit 5, Testcontainers (real Postgres 16 and Redis 7), k6, a chaos script, SQL invariants |
+| Delivery | Multi-stage Docker builds, Docker Compose, GitHub Actions CI and SSH deploy |
 
 ---
 
@@ -476,22 +571,163 @@ JWT auth with BCrypt hashing; role-based admin endpoints; Redis-backed rate limi
 
 ## Break it on purpose
 
-The console's **Cluster** page has buttons for each of these, and you can watch the event log while they run.
+The public **[/cluster](#live-demo)** page lets anyone crash a node for 20 seconds (one crash per 45 s across the whole site). The admin console's **Cluster** page has the rest, and you can watch the event log while they run.
 
 | Experiment | How | What you'll see |
 |---|---|---|
-| Kill the coordinator | Console → Crash for 30s on the ⭐ node, or `docker compose stop auction-server-3` | Missed heartbeats → election → new coordinator at a higher epoch. Bidding keeps working. |
+| Kill the coordinator | /cluster → Crash for 20 seconds on the Leader, or `docker compose kill -s KILL auction-server-3` | Missed heartbeats → election → new coordinator at a higher epoch. Bidding keeps working. |
 | Zero-downtime deploy | `./manage.sh rolling` | Each node replaced in turn, leadership moves, no failed requests. |
 | Race for the same price | Two browsers, two users, same amount, same second | Exactly one bid accepted at that price; the other gets "Minimum bid is …". |
 | Snipe | Bid inside the last 2 minutes | The countdown jumps back up and "extended" appears. |
 | Close during a crash | Crash a follower while a lot is closing | The 2PC aborts (missing vote) and the lot settles on the next pass. |
 | Clock drift | Console → Sync clocks | Per-node offsets and corrections in the event log. |
+| All of the above, under load | `loadtest/run.sh` | 60 bidders, a node killed every 20 s, then 16 invariants and every acknowledged bid checked. See below. |
 
 ```bash
 # Watch the cluster from a terminal
 watch -n1 'curl -s localhost/api/cluster/summary'
 docker compose logs -f | grep "\[cluster\]"
 ```
+
+---
+
+## Proven under load and chaos
+
+Claims about distributed systems are cheap, so this one is tested the hard way. One command starts a separate copy of the cluster, hammers it with bidders, kills servers with `SIGKILL` while they work, and then audits the database.
+
+```bash
+loadtest/run.sh                       # 60 bidders, 3 minutes, chaos on
+DURATION=10m VUS=120 loadtest/run.sh  # bigger
+CHAOS=0 loadtest/run.sh               # baseline without kills
+```
+
+```mermaid
+flowchart LR
+    subgraph Run["loadtest/run.sh"]
+        direction LR
+        U["Fresh cluster<br/>(own Compose project,<br/>port 8088)"] --> K6
+        K6["k6: 60 bidders<br/>30 lots, 5 of them hot<br/>proxy + plain bids"] --> AUD
+        CH["chaos.sh<br/>kill -9 a node every 20 s<br/>(the leader every other time)"] -. "while k6 runs" .-> U
+        AUD["Audit"] --> R["RESULTS.md"]
+    end
+    AUD --> Q1["16 SQL invariants<br/>loadtest/check.sql"]
+    AUD --> Q2["Every bid id the server<br/>acknowledged must exist<br/>in the bids table"]
+```
+
+### Latest run
+
+<table>
+<tr>
+<td width="55%" valign="top">
+
+| Metric | Result |
+|---|---|
+| Bids accepted | **5,478** (30.4 per second) |
+| Bids attempted | 15,175 |
+| Refused by the rules (too low, already leading, closing) | 9,636 |
+| Failed (5xx or no answer) | 61 (0.40%), almost all on the node being killed |
+| Accepted bid latency p50 / p95 / p99 | 218 / 671 / 2,006 ms |
+| Acknowledged bids missing from the database | **0 of 8,460** |
+| Auctions closed by 2PC during the run | 25 |
+| Nodes killed with `SIGKILL` | 4 (2 of them the leader) |
+| Time to a new agreed leader | 12.5 s and 14.9 s |
+| Correctness invariants | **16 / 16 held** |
+
+<sub>3 nodes, Postgres, Redis, nginx, Prometheus and Grafana all on one Windows laptop in Docker Desktop, so read the throughput as a floor. Full report: [docs/LOADTEST.md](docs/LOADTEST.md).</sub>
+
+</td>
+<td width="45%" valign="top">
+
+```mermaid
+pie showData title What happened to 15,175 bid attempts
+    "Accepted" : 5478
+    "Refused by the rules" : 9636
+    "Failed during a kill" : 61
+```
+
+</td>
+</tr>
+</table>
+
+"Acknowledged" counts every bid id returned in a `200` response, including the extra bids a proxy maximum places automatically, which is why it is higher than the number of accepted requests.
+
+```mermaid
+xychart-beta
+    title "Accepted bid latency under chaos (ms)"
+    x-axis ["p50", "p95", "p99"]
+    y-axis "milliseconds" 0 --> 2200
+    bar [218, 671, 2006]
+```
+
+### What the chaos script did
+
+```mermaid
+gantt
+    title Chaos timeline (bids flowing the whole time)
+    dateFormat HH:mm:ss
+    axisFormat %M:%S
+    section Node 3
+    killed (was leader)          :crit, n3a, 02:35:38, 25s
+    killed (was leader again)    :crit, n3b, 02:36:58, 28s
+    killed                       :crit, n3c, 02:37:47, 13s
+    section Node 1
+    killed                       :crit, n1a, 02:36:24, 14s
+    section Leadership
+    Node 3 leads                 :done, l1, 02:35:27, 11s
+    election (12.5 s)            :active, e1, 02:35:38, 13s
+    Node 2 leads                 :l2, 02:35:51, 67s
+    election (14.9 s)            :active, e2, 02:36:58, 15s
+    Node 2 leads                 :l3, 02:37:13, 68s
+```
+
+Why about 13 seconds? A follower declares the leader dead after three missed heartbeats (3 × 2 s), then must wait for the dead leader's Redis lease to run out (8 s) before anyone may take over. The lease is what stops two leaders from closing the same auction. Bids never wait for any of this: any node accepts them, guarded by the fenced lock, so bidding carries on through the election.
+
+### The 16 invariants
+
+Each is a SQL query in [`loadtest/check.sql`](loadtest/check.sql) that counts rows breaking the rule. Anything but zero fails the run.
+
+| # | Invariant | | # | Invariant |
+|---|---|---|---|---|
+| 1 | Bid counter matches stored bids | | 9 | Every sold auction has exactly one order |
+| 2 | Every new request outbid the previous one | | 10 | Unsold auctions have no order |
+| 3 | Bids inside one request never go down | | 11 | Each auction won through 2PC charged the winner exactly once |
+| 4 | No bid was written twice | | 12 | Wallet balance equals the sum of its ledger |
+| 5 | Price equals the last bid | | 13 | No negative balances |
+| 6 | Leader is whoever placed the last bid | | 14 | Held money never exceeds the balance |
+| 7 | No bid landed after the auction closed | | 15 | No expired auction left open |
+| 8 | Sold auctions went to the leader at the final price | | 16 | No two-phase commit left undecided |
+
+### A real bug this found
+
+The first load run returned `500` on about a third of page views of busy lots. Opening a lot incremented its view count with an `UPDATE`, then the same request kept using the already-loaded entity, so Hibernate tried to write the whole stale row back and lost the optimistic-lock race against the bid that had just landed. The fix detaches the entity after the counter bump; [`pageViewsDuringBiddingNeverFailOrOverwriteThePrice`](backend/src/test/java/com/auction/system/it/BiddingIntegrationTest.java) reproduces it (193 of 240 views failed before the fix, 0 after).
+
+---
+
+## Observability
+
+Every node exposes Prometheus metrics at `/actuator/prometheus` (blocked at the public edge). Prometheus scrapes all three every 5 seconds and Grafana starts with the dashboard already loaded, at **`/grafana/`** on the same port as the app.
+
+```mermaid
+flowchart LR
+    A1["Node 1"] & A2["Node 2"] & A3["Node 3"] -- "/actuator/prometheus<br/>every 5 s" --> P[("Prometheus")]
+    P --> G["Grafana<br/>DOAS cluster dashboard<br/>21 panels"]
+    G -- "nginx /grafana/<br/>anonymous read-only" --> U["You"]
+```
+
+| Metric | Type | What it tells you |
+|---|---|---|
+| `doas_bids_total` | counter | Bids accepted, per node |
+| `doas_bid_latency_seconds{outcome}` | timer, histogram | Time to place a bid, by accepted / rejected / error |
+| `doas_lock_wait_seconds{acquired}` | timer, histogram | How long bids queue for the fenced lock on a hot lot |
+| `doas_two_pc_seconds{decision}` | timer | Settlement duration, by commit / abort |
+| `doas_cluster_events_total{type}` | counter | Elections, failures, recoveries, clock syncs |
+| `doas_is_leader`, `doas_leader_id`, `doas_epoch` | gauges | Who leads, and how many elections have happened |
+| `doas_peers_alive`, `doas_node_failed` | gauges | Failure detector state on each node |
+| `doas_lamport_clock` | gauge | Each node's logical clock |
+| `doas_frozen_auctions` | gauge | Lots frozen inside a 2PC prepare |
+| `doas_ws_sessions` | gauge | Live WebSocket connections per node |
+
+Plus the standard JVM, HTTP, Hikari and Tomcat metrics from Spring Boot. The dashboard lives in [`monitoring/grafana/dashboards/doas.json`](monitoring/grafana/dashboards/doas.json), so changes are reviewed like code.
 
 ---
 
@@ -650,6 +886,36 @@ docker compose --profile tls up -d --build
 
 Point the domain's A record at the server first; Caddy fetches and renews the certificate on its own. Step-by-step instructions, backups and scaling notes are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+### Free and permanent: Oracle Cloud Always Free
+
+Oracle's Always Free tier includes an ARM VM with 4 cores and 24 GB of RAM, enough for the whole cluster with room to spare. After creating the VM, one command does the rest:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Dazaiful71/DOAS-DC-Project/main/deploy/oracle-free.sh \
+  | DOMAIN=yourname.duckdns.org DUCKDNS_TOKEN=... bash
+```
+
+It installs Docker, opens ports 80 and 443 in the VM's own firewall, keeps a free DuckDNS name pointed at the VM, generates random secrets and starts everything with automatic HTTPS. Then add three repository secrets and every green push to `main` redeploys itself:
+
+```mermaid
+flowchart LR
+    Dev["git push main"] --> CI
+    subgraph GH["GitHub Actions"]
+        CI["CI<br/>45 tests on real Postgres + Redis<br/>frontend build · MCP check<br/>all Docker images"] -- "success" --> D["Deploy<br/>(skips itself until<br/>DEPLOY_HOST is set)"]
+    end
+    D -- "SSH: git pull,<br/>compose up --build" --> VM["Oracle Always Free VM<br/>3 nodes · Postgres · Redis<br/>nginx · Caddy · Prometheus · Grafana"]
+    D -- "smoke test" --> VM
+    U["Visitors"] -- "HTTPS<br/>yourname.duckdns.org" --> VM
+```
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | The VM's public IP |
+| `DEPLOY_USER` | `ubuntu` |
+| `DEPLOY_SSH_KEY` | A private key whose public half is in the VM's `~/.ssh/authorized_keys` |
+
+The full walkthrough, including the Oracle console steps, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#free-permanent-hosting-oracle-cloud-always-free).
+
 ---
 
 ## Project layout
@@ -667,28 +933,62 @@ Point the domain's A record at the server first; Caddy fetches and renews the ce
 │       └── domain/, repo/       entities and repositories
 ├── frontend/                    React 19 + Vite + Tailwind 4 SPA
 │   └── src/{pages,components,lib}
+│   └── src/test/java/…/it/      integration tests on real Postgres + Redis (Testcontainers)
 ├── mcp-server/                  MCP server for AI assistants
-├── nginx/nginx.conf             edge: SPA, API load balancing, WebSocket, headers
-├── deploy/Caddyfile             optional HTTPS
-├── docker-compose.yml           postgres, redis, 3 nodes, web, caddy
+├── nginx/nginx.conf             edge: SPA, API load balancing, WebSocket, /grafana/, headers
+├── monitoring/                  Prometheus scrape config, Grafana datasource + dashboard as code
+├── loadtest/                    k6 bidders, chaos script, 16 SQL invariants, report generator
+├── deploy/                      Caddyfile (HTTPS), oracle-free.sh (one-command free hosting)
+├── .github/workflows/           CI, and deploy-on-green over SSH
+├── docker-compose.yml           postgres, redis, 3 nodes, web, prometheus, grafana, caddy
 ├── manage.sh                    up / down / rolling / logs / reset / test
-└── docs/                        API reference, deployment guide, screenshots
+└── docs/                        API reference, deployment guide, load test report, screenshots
 ```
 
 ---
 
 ## Testing
 
-```bash
-./manage.sh test
-# or separately
-cd backend && mvn test           # bid engine, Lamport clock, uploads, AI parsing, money formatting
-cd frontend && npm run build
+Four layers, from fast and narrow to slow and brutal:
+
+```mermaid
+flowchart TB
+    L4["<b>Chaos + correctness</b> · loadtest/run.sh<br/>k6 bidders, kill -9 nodes, 16 SQL invariants,<br/>every acknowledged bid checked · ~6 min"]
+    L3["<b>Integration</b> · 21 tests · Testcontainers<br/>the real Spring app on real Postgres 16 and Redis 7 · ~1.5 min"]
+    L2["<b>Unit</b> · 24 tests<br/>bid engine rules, Lamport clock, money, uploads, AI parsing, client IPs · ~2 s"]
+    L1["<b>Build</b> · frontend, MCP server, every Docker image"]
+    L4 --- L3 --- L2 --- L1
+    style L4 fill:#3a1726,stroke:#ff5a7a,color:#fff
+    style L3 fill:#2c2410,stroke:#e9b949,color:#fff
+    style L2 fill:#13291f,stroke:#3ddc97,color:#fff
+    style L1 fill:#1b1830,stroke:#8d84b5,color:#fff
 ```
 
-CI runs the backend tests, the frontend build, the MCP server check and a full image build on every push and pull request.
+```bash
+./manage.sh test                 # all 45 backend tests in Docker, nothing to install
+cd backend && mvn test           # same, with a local JDK 21 and Docker running
+loadtest/run.sh                  # the chaos run
+```
 
-Things worth testing by hand are in [Break it on purpose](#break-it-on-purpose).
+The integration tests start the actual application against throwaway Postgres and Redis containers and check the parts that only break for real:
+
+| Test | What it proves |
+|---|---|
+| 16 threads bid on one lot at once | Ordering by fence token holds, no amount goes backwards, the counter matches the rows |
+| Page views during heavy bidding | Views never fail and never overwrite the price (the bug the load test found) |
+| Proxy bid defends the leader | The challenger is outbid automatically and told so |
+| Late bid / early bid | A bid in the last 2 minutes adds exactly 120 s; an early one adds nothing |
+| Wallet holds | A second maximum or a withdrawal can't spend money already held by a bid |
+| Stale fence token | A bid carrying an old lock token is refused (`STALE_LOCK`) |
+| Winner pays into escrow | Order opened, 5% fee, decision logged as `COMMITTED` with every vote |
+| Close the same auction twice | The winner is charged once |
+| Frozen lot | Bids are refused during a 2PC prepare and allowed again after an abort |
+| Prepare from an old epoch | Rejected: a deposed leader can't settle anything |
+| Coordinator dies after prepare | The participant recovers the decision from the log |
+| Transaction stuck in prepare | Presumed aborted, the lot reopens |
+| Metrics | Counters, timers and cluster gauges are recorded |
+
+CI runs the 45 tests, the frontend build, the MCP server check and a full image build on every push and pull request. Things worth testing by hand are in [Break it on purpose](#break-it-on-purpose).
 
 ---
 

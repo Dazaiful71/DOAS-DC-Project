@@ -37,15 +37,15 @@ const fmtUptime = (s) => (s == null ? "–" : s < 120 ? `${s} s` : s < 7200 ? `$
 
 /** Heartbeats travelling between the three nodes; a dead node's lines go dark and dashed. */
 function Wires({ nodes }) {
-  const xs = { 1: 80, 2: 300, 3: 520 };
+  const xs = { 1: 200, 2: 600, 3: 1000 }; // centres of the three equal columns
   const pairs = [[1, 2], [2, 3], [1, 3]];
   const alive = Object.fromEntries(nodes.map((n) => [n.id, n.alive]));
   return (
-    <svg viewBox="0 0 600 70" className="hidden md:block w-full h-16 -mb-3" aria-hidden>
+    <svg viewBox="0 0 1200 60" className="hidden md:block w-full -mb-2" aria-hidden>
       {pairs.map(([a, b]) => {
         const live = alive[a] && alive[b];
         const arc = a === 1 && b === 3;
-        const d = arc ? `M ${xs[a]} 40 Q 300 -12 ${xs[b]} 40` : `M ${xs[a]} 40 L ${xs[b]} 40`;
+        const d = arc ? `M ${xs[a]} 44 Q 600 -16 ${xs[b]} 44` : `M ${xs[a]} 44 L ${xs[b]} 44`;
         return (
           <g key={`${a}${b}`}>
             <path d={d} fill="none" stroke={live ? "#4fe0b0" : "#3a2f5c"} strokeOpacity={live ? 0.35 : 1} strokeWidth="1.5" strokeDasharray={live ? "" : "4 6"} />
@@ -58,7 +58,7 @@ function Wires({ nodes }) {
         );
       })}
       {Object.entries(xs).map(([id, x]) => (
-        <circle key={id} cx={x} cy="40" r="6" fill={alive[id] ? "#4fe0b0" : "#ff4f7b"} />
+        <circle key={id} cx={x} cy="44" r="6" fill={alive[id] ? "#4fe0b0" : "#ff4f7b"} />
       ))}
     </svg>
   );
@@ -84,7 +84,8 @@ function NodeColumn({ n, leaderId, onCrash, crashing, cooldown }) {
 
       <div>
         <div className="text-[13px] text-mist">Lamport clock</div>
-        <Odometer value={n.lamport ?? 0} className={clsx("board text-4xl mt-1", down ? "text-haze" : "text-paper")} label={`Lamport clock ${n.lamport}`} />
+        {/* Plain digits: this ticks several times a second, too fast for a rolling counter to read. */}
+        <div className={clsx("board text-4xl mt-1 leading-none", down ? "text-haze" : "text-paper")}>{n.lamport ?? 0}</div>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">

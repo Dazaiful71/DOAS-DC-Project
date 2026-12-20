@@ -109,7 +109,7 @@ export default function Replay() {
               <li key={b.id} className={clsx("text-sm grid grid-cols-[1fr_auto] gap-x-3", k === 0 ? "text-paper" : "text-haze")}>
                 <span className="truncate">{b.bidderName} <span className="text-[13px] text-haze">{KIND[b.kind] ?? "bid"}</span></span>
                 <span className={clsx("num", k === 0 && "text-brass font-semibold")}>{inr(b.amount)}</span>
-                <span className="col-span-2 text-[12px] text-haze">{dateTime(b.createdAt)}, node {b.nodeId}, fence {b.fenceToken}, Lamport {b.lamport}</span>
+                <span className="col-span-2 text-[12px] text-haze">{dateTime(b.createdAt)}, node {b.nodeId}{b.fenceToken > 0 && `, fence ${b.fenceToken}`}, Lamport {b.lamport}</span>
               </li>
             ))}
             {!recent.length && <li className="text-sm text-mist">Press play to start from the opening bid of {inr(a.startingPrice)}.</li>}
