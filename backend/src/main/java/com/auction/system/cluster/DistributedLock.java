@@ -23,8 +23,12 @@ public class DistributedLock {
             return 0""", Long.class);
 
     private final StringRedisTemplate redis;
+    private final ClusterMetrics metrics;
 
-    public DistributedLock(StringRedisTemplate redis) { this.redis = redis; }
+    public DistributedLock(StringRedisTemplate redis, ClusterMetrics metrics) {
+        this.redis = redis;
+        this.metrics = metrics;
+    }
 
     public record Lease(String key, String owner, long fence) {}
 
@@ -33,13 +37,18 @@ public class DistributedLock {
         String owner = UUID.randomUUID().toString();
         long deadline = System.currentTimeMillis() + waitMs;
         long backoff = 5;
+        long started = System.nanoTime();
         while (true) {
             Boolean ok = redis.opsForValue().setIfAbsent(key, owner, Duration.ofMillis(ttlMs));
             if (Boolean.TRUE.equals(ok)) {
                 Long fence = redis.opsForValue().increment("doas:fence:" + name);
+                metrics.lockWait(true, System.nanoTime() - started);
                 return Optional.of(new Lease(key, owner, fence == null ? 0 : fence));
             }
-            if (System.currentTimeMillis() >= deadline) return Optional.empty();
+            if (System.currentTimeMillis() >= deadline) {
+                metrics.lockWait(false, System.nanoTime() - started);
+                return Optional.empty();
+            }
             try {
                 Thread.sleep(backoff);
             } catch (InterruptedException e) {

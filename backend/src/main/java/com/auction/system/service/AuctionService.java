@@ -43,6 +43,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuctionService {
+    private final jakarta.persistence.EntityManager em;
     private final AuctionRepository auctions;
     private final BidRepository bids;
     private final UserRepository users;
@@ -189,6 +190,17 @@ public class AuctionService {
 
     public Auction require(UUID id) { return auctions.findById(id).orElseThrow(() -> ApiException.notFound("Auction")); }
 
+    /** Like get, but does not count as a page view (used by the replay screen). */
+    @Transactional(readOnly = true)
+    public Views.AuctionView peek(UUID id, AuthUser viewer) {
+        Auction a = require(id);
+        boolean privileged = viewer != null && (viewer.isAdmin() || viewer.id().equals(a.getSellerId()));
+        if ((a.getStatus() == AuctionStatus.PENDING_REVIEW || a.getStatus() == AuctionStatus.REJECTED) && !privileged) {
+            throw ApiException.notFound("Auction");
+        }
+        return views.auction(a, viewer);
+    }
+
     @Transactional
     public Views.AuctionView get(UUID id, AuthUser viewer) {
         Auction a = require(id);
@@ -197,6 +209,10 @@ public class AuctionService {
             throw ApiException.notFound("Auction");
         }
         auctions.incrementViews(id);
+        // Count the view with a single UPDATE and never write the row back: the entity is detached
+        // before it is touched, so a page view can't race a concurrent bid (it used to fail the
+        // optimistic version check, or without one would overwrite the new price).
+        em.detach(a);
         a.setViewCount(a.getViewCount() + 1);
         return views.auction(a, viewer);
     }

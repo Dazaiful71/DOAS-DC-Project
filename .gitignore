@@ -153,3 +153,6 @@ Desktop.ini
 *.temp
 *.cache
 .cache/
+
+# Load test output (the summary goes into docs/LOADTEST.md)
+loadtest/results/

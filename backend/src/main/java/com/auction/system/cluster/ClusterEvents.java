@@ -17,9 +17,11 @@ public class ClusterEvents {
     private final ClusterEventRepository repo;
     private final LamportClock lamport;
     private final NodeState node;
+    private final ClusterMetrics metrics;
     @Lazy private final EventBus bus;
 
     public void record(String type, long epoch, String detail) {
+        metrics.event(type);
         ClusterEvent e = new ClusterEvent();
         e.setType(type);
         e.setNodeId(node.id());

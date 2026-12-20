@@ -2,6 +2,7 @@ package com.auction.system.service;
 
 import com.auction.system.common.Money;
 import com.auction.system.cluster.ClusterClock;
+import com.auction.system.cluster.ClusterMetrics;
 import com.auction.system.cluster.DistributedLock;
 import com.auction.system.cluster.EventBus;
 import com.auction.system.cluster.LamportClock;
@@ -61,10 +62,32 @@ public class BidService {
     private final NotificationService notifications;
     private final AppProperties props;
     private final FraudService fraud;
+    private final ClusterMetrics metrics;
 
     private record Applied(Auction auction, List<Bid> placed, BidEngine.Outcome outcome, boolean extended, UUID previousLeader) {}
 
     public Views.BidResult placeBid(AuthUser me, UUID auctionId, BigDecimal amount, BigDecimal maxAmount, BidKind kind) {
+        return measured(() -> doPlaceBid(me, auctionId, amount, maxAmount, kind));
+    }
+
+    /** Buy-now: records the purchase and ends the auction; the coordinator settles it through 2PC. */
+    public Views.BidResult buyNow(AuthUser me, UUID auctionId) {
+        return measured(() -> doBuyNow(me, auctionId));
+    }
+
+    private Views.BidResult measured(java.util.function.Supplier<Views.BidResult> call) {
+        long t0 = System.nanoTime();
+        try {
+            Views.BidResult r = call.get();
+            metrics.bid("accepted", r.placed().size(), System.nanoTime() - t0);
+            return r;
+        } catch (ApiException e) {
+            metrics.bid(e.code(), 0, System.nanoTime() - t0);
+            throw e;
+        }
+    }
+
+    private Views.BidResult doPlaceBid(AuthUser me, UUID auctionId, BigDecimal amount, BigDecimal maxAmount, BidKind kind) {
         BigDecimal amt = amount.setScale(2, RoundingMode.HALF_UP);
         BigDecimal max = maxAmount == null ? null : maxAmount.setScale(2, RoundingMode.HALF_UP);
         if (twoPc.isFrozen(auctionId)) throw ApiException.conflict("AUCTION_CLOSING", "This auction is closing right now");
@@ -78,8 +101,7 @@ public class BidService {
             } finally {
                 lock.release(lease);
             }
-            node.bidServed();
-            afterCommit(applied);
+            afterCommit(applied); // counts the bid for this node
             List<Views.BidView> placed = views.bids(applied.placed(), me);
             return new Views.BidResult(views.auction(applied.auction(), me), placed,
                     applied.outcome().bidderLeads(), applied.extended(), applied.outcome().message()
@@ -148,8 +170,7 @@ public class BidService {
         return new Applied(a, placed, out, extended, previousLeader);
     }
 
-    /** Buy-now: records the purchase and ends the auction; the coordinator settles it through 2PC. */
-    public Views.BidResult buyNow(AuthUser me, UUID auctionId) {
+    private Views.BidResult doBuyNow(AuthUser me, UUID auctionId) {
         if (twoPc.isFrozen(auctionId)) throw ApiException.conflict("AUCTION_CLOSING", "This auction is closing right now");
         twoPc.bidStarted(auctionId);
         try {
@@ -195,8 +216,7 @@ public class BidService {
             } finally {
                 lock.release(lease);
             }
-            node.bidServed();
-            afterCommit(applied);
+            afterCommit(applied); // counts the bid for this node
             return new Views.BidResult(views.auction(applied.auction(), me), views.bids(applied.placed(), me), true, false,
                     applied.outcome().message());
         } finally {
@@ -229,6 +249,13 @@ public class BidService {
                     "\"" + a.getTitle() + "\" is now at " + Money.inr(a.getCurrentPrice()), "/auctions/" + a.getId());
             fraud.onBidsPlaced(a, r.placed());
         }
+    }
+
+    /** All bids in the order they took effect: by fencing token (one per lock holder), then by time. */
+    public List<Views.BidView> replay(UUID auctionId, AuthUser viewer) {
+        List<Bid> all = new ArrayList<>(bids.findByAuctionIdOrderByCreatedAtAsc(auctionId));
+        all.sort(java.util.Comparator.comparingLong(Bid::getFenceToken).thenComparing(Bid::getCreatedAt));
+        return views.bids(all.size() > 5000 ? all.subList(all.size() - 5000, all.size()) : all, viewer);
     }
 
     public List<Views.BidView> history(UUID auctionId, AuthUser viewer, int limit) {

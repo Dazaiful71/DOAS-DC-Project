@@ -38,7 +38,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path.endsWith("/bids") && "POST".equals(req.getMethod())) {
             bucket = "bid"; limit = props.security().bidRateLimitPerMinute();
         } else if (path.startsWith("/api/auth/")) {
-            bucket = "auth"; limit = 20;
+            bucket = "auth"; limit = props.security().authRateLimitPerMinute();
         } else if (path.startsWith("/api/ai/")) {
             bucket = "ai"; limit = 30;
         } else {

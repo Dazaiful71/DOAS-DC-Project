@@ -50,6 +50,7 @@ public class TwoPhaseCommitService {
     private final TxLogRepository txLog;
     private final AuctionRepository auctions;
     private final SettlementService settlement;
+    private final ClusterMetrics metrics;
     private final int self;
 
     private final Map<String, Frozen> frozenByTx = new ConcurrentHashMap<>();
@@ -59,7 +60,7 @@ public class TwoPhaseCommitService {
 
     public TwoPhaseCommitService(AppProperties props, PeerDirectory peers, ElectionService election, LamportClock lamport,
                                  ClusterClock clock, ClusterEvents events, TxLogRepository txLog,
-                                 AuctionRepository auctions, @Lazy SettlementService settlement) {
+                                 AuctionRepository auctions, @Lazy SettlementService settlement, ClusterMetrics metrics) {
         this.props = props;
         this.peers = peers;
         this.election = election;
@@ -69,12 +70,15 @@ public class TwoPhaseCommitService {
         this.txLog = txLog;
         this.auctions = auctions;
         this.settlement = settlement;
+        this.metrics = metrics;
         this.self = props.node().id();
     }
 
     // ---------------------------------------------------------------- bid path hooks
 
     public boolean isFrozen(UUID auctionId) { return frozenAuctions.containsKey(auctionId); }
+
+    public int frozenCount() { return frozenAuctions.size(); }
 
     public void bidStarted(UUID auctionId) { inFlight.computeIfAbsent(auctionId, k -> new AtomicInteger()).incrementAndGet(); }
 
@@ -100,6 +104,7 @@ public class TwoPhaseCommitService {
 
     /** Runs 2PC to close one auction. Returns the decision (COMMITTED or ABORTED). */
     public String closeAuction(UUID auctionId, String reason) {
+        long started = System.nanoTime();
         long epoch = election.epoch();
         String txId = "tx-" + UUID.randomUUID().toString().substring(0, 13);
         List<Integer> participants = new ArrayList<>();
@@ -165,6 +170,7 @@ public class TwoPhaseCommitService {
                         n -> commit ? n.commit(txId, lamport.tick()) : n.abort(txId, lamport.tick())));
             }
         }
+        metrics.twoPhaseCommit(decision, System.nanoTime() - started);
         events.record(commit ? "TWO_PC_COMMIT" : "TWO_PC_ABORT", epoch,
                 txId + " auction " + auctionId.toString().substring(0, 8) + " votes " + votes);
         return decision;

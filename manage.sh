@@ -83,7 +83,10 @@ case "${1:-help}" in
   test)
     need_docker
     say "Backend tests"
-    docker run --rm -v "$PWD/backend:/app" -v doas-m2:/root/.m2 -w /app maven:3.9-eclipse-temurin-21 mvn -q test
+    # Integration tests start their own Postgres and Redis through the host's Docker socket.
+    docker run --rm -v "$PWD/backend:/app" -v doas-m2:/root/.m2 -v /var/run/docker.sock:/var/run/docker.sock --add-host=host.docker.internal:host-gateway \
+      -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e TESTCONTAINERS_RYUK_DISABLED=true \
+      -w /app maven:3.9-eclipse-temurin-21 mvn -q test
     say "Frontend build"
     (cd frontend && npm ci --no-audit --no-fund && npm run build)
     ok "All checks passed"

@@ -20,6 +20,7 @@ import java.util.UUID;
 public class AuctionController {
     private final AuctionService auctions;
     private final BidService bids;
+    private final com.auction.system.service.PresenceService presence;
 
     @GetMapping("/api/auctions")
     public Views.PageView<Views.AuctionView> search(@RequestParam(required = false) String q,
@@ -42,6 +43,14 @@ public class AuctionController {
 
     @GetMapping("/api/auctions/{id}")
     public Views.AuctionView get(@PathVariable UUID id) { return auctions.get(id, viewer()); }
+
+    @GetMapping("/api/auctions/{id}/replay")
+    public Views.ReplayView replay(@PathVariable UUID id) {
+        return new Views.ReplayView(auctions.peek(id, viewer()), bids.replay(id, viewer()));
+    }
+
+    @GetMapping("/api/auctions/{id}/presence")
+    public java.util.Map<String, Long> presence(@PathVariable UUID id) { return java.util.Map.of("count", presence.count(id)); }
 
     @GetMapping("/api/auctions/{id}/bids")
     public List<Views.BidView> history(@PathVariable UUID id, @RequestParam(defaultValue = "50") int limit) {

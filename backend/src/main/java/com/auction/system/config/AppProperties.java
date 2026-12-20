@@ -32,7 +32,7 @@ public record AppProperties(Node node, Cluster cluster, Security security, Aucti
                           long clockSyncMs, long settlementMs, long twoPcTimeoutMs) {}
 
     public record Security(String jwtSecret, int jwtTtlHours, String corsOrigins, int rateLimitPerMinute,
-                           int bidRateLimitPerMinute) {
+                           int bidRateLimitPerMinute, int authRateLimitPerMinute) {
         public List<String> corsOriginList() {
             return Arrays.stream(corsOrigins.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
         }

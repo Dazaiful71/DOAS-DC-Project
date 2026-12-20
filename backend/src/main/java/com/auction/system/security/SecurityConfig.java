@@ -49,12 +49,13 @@ public class SecurityConfig {
                     res.getWriter().write("{\"status\":403,\"code\":\"FORBIDDEN\",\"message\":\"You do not have permission to do that\"}");
                 }))
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/actuator/health/**", "/actuator/health", "/actuator/info").permitAll()
+                .requestMatchers("/actuator/health/**", "/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
                 .requestMatchers("/ws/**").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auctions", "/api/auctions/**", "/api/categories",
-                        "/api/users/*/profile", "/api/stats/public", "/api/cluster/summary").permitAll()
+                        "/api/users/*/profile", "/api/stats/public", "/api/cluster/summary", "/api/cluster/live").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/cluster/nodes/*/crash").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/ai/search").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ai/estimate/**", "/api/ai/status").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

@@ -48,7 +48,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: doas
+      node: ${SERVER_ID:1}
   endpoint:
     health:
       probes:
@@ -75,6 +79,7 @@ app:
     cors-origins: ${CORS_ORIGINS:http://localhost,http://localhost:5173,http://localhost:3000}
     rate-limit-per-minute: ${RATE_LIMIT_PER_MINUTE:240}
     bid-rate-limit-per-minute: ${BID_RATE_LIMIT_PER_MINUTE:40}
+    auth-rate-limit-per-minute: ${AUTH_RATE_LIMIT_PER_MINUTE:20}
   auction:
     anti-snipe-window-seconds: ${ANTI_SNIPE_WINDOW_SECONDS:120}
     anti-snipe-extension-seconds: ${ANTI_SNIPE_EXTENSION_SECONDS:120}

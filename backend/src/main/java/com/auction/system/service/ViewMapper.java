@@ -98,7 +98,7 @@ public class ViewMapper {
             String name = viewer != null && viewer.id().equals(b.getBidderId()) ? "You"
                     : u == null ? "bidder" : mask(u.getUsername());
             return new Views.BidView(b.getId(), b.getBidderId(), name, b.getAmount(), b.getKind().name(),
-                    b.getCreatedAt(), b.getLamport(), b.getNodeId());
+                    b.getCreatedAt(), b.getLamport(), b.getNodeId(), b.getFenceToken());
         }).toList();
     }
 

@@ -33,7 +33,10 @@ public final class Views {
                               String myStatus) {}
 
     public record BidView(UUID id, UUID bidderId, String bidderName, BigDecimal amount, String kind,
-                          Instant createdAt, long lamport, int nodeId) {}
+                          Instant createdAt, long lamport, int nodeId, long fenceToken) {}
+
+    /** Everything needed to replay an auction bid by bid. */
+    public record ReplayView(AuctionView auction, List<BidView> bids) {}
 
     public record BidResult(AuctionView auction, List<BidView> placed, boolean leading, boolean extended, String message) {}
 
