@@ -1,4 +1,5 @@
-import "@fontsource-variable/bricolage-grotesque";
+// "standard" carries the width axis as well as weight, for the condensed price figures.
+import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "@fontsource-variable/instrument-sans";
 import "./index.css";
 import { StrictMode } from "react";

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Clock, Gavel, Lock, Network, ShieldCheck, Timer, Vote, Workflow } from "lucide-react";
 import { Container } from "../components/Layout";
 
@@ -26,7 +27,7 @@ export default function HowItWorks() {
 
       <section id="cluster" className="mt-24 scroll-mt-24">
         <h2 className="text-4xl font-bold">The cluster behind it</h2>
-        <p className="text-mist mt-3 max-w-2xl">DOAS runs as three equal servers behind a load balancer. Any of them can take your bid. These are the pieces that make that safe.</p>
+        <p className="text-mist mt-3 max-w-2xl">DOAS runs as three equal servers behind a load balancer. Any of them can take your bid. These are the pieces that make that safe. You can also <Link to="/cluster" className="link">watch the cluster live and crash a server yourself</Link>.</p>
         <figure className="mt-10 panel p-6 overflow-x-auto">
           <svg viewBox="0 0 860 350" className="min-w-[640px] w-full" role="img" aria-label="Architecture: browsers connect through nginx to three auction nodes, which share PostgreSQL and Redis and talk to each other over RMI">
             <defs>

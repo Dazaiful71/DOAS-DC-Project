@@ -14,6 +14,8 @@ const Orders = lazy(() => import("./pages/Orders"));
 const Profile = lazy(() => import("./pages/Profile"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const HowItWorks = lazy(() => import("./pages/HowItWorks"));
+const Cluster = lazy(() => import("./pages/Cluster"));
+const Replay = lazy(() => import("./pages/Replay"));
 const Admin = lazy(() => import("./pages/admin/Admin"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -34,6 +36,8 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path="explore" element={<Explore />} />
           <Route path="auctions/:id" element={<Auction />} />
+          <Route path="auctions/:id/replay" element={<Replay />} />
+          <Route path="cluster" element={<Cluster />} />
           <Route path="users/:id" element={<Profile />} />
           <Route path="how-it-works" element={<HowItWorks />} />
           <Route path="sell" element={<RequireAuth><Sell /></RequireAuth>} />

@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, ChevronLeft, Eye, Gavel, Heart, Pause, Play, Pencil, ShieldCheck, Sparkles, Square, Timer, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Bot, ChevronLeft, Eye, History, Users, Gavel, Heart, Pause, Play, Pencil, ShieldCheck, Sparkles, Square, Timer, Zap } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -13,6 +13,8 @@ import { useTopic } from "../lib/socket";
 import { Container } from "../components/Layout";
 import { Countdown } from "../components/Countdown";
 import { Avatar, Button, Empty, Modal, PageLoader, Spinner, Stars, StatusChip, Tabs } from "../components/ui";
+import { Odometer } from "../components/Odometer";
+import { usePresence } from "../lib/presence";
 
 const PUBLIC_FIELDS = ["currentPrice", "bidCount", "minNextBid", "endTime", "extensionCount", "status", "reserveMet", "buyNowPrice",
   "leaderId", "watchCount", "winnerId", "finalPrice", "viewCount"];
@@ -21,7 +23,6 @@ export default function AuctionPage() {
   const { id } = useParams();
   const { user, refresh } = useAuth();
   const qc = useQueryClient();
-  const [flash, setFlash] = useState(0);
   const q = useQuery({ queryKey: ["auction", id], queryFn: () => api(`/api/auctions/${id}`) });
   const bids = useQuery({ queryKey: ["bids", id], queryFn: () => api(`/api/auctions/${id}/bids?limit=100`) });
 
@@ -37,7 +38,6 @@ export default function AuctionPage() {
       if (old.status === "ACTIVE" && pub.status !== "ACTIVE") refresh();
       return next;
     });
-    setFlash((f) => f + 1);
   });
   useTopic(`/topic/auctions/${id}/bids`, (b) => {
     const mine = user && b.bidderId === user.id;
@@ -74,7 +74,7 @@ export default function AuctionPage() {
         </div>
 
         <div id="bid-panel" className="lg:sticky lg:top-24 space-y-5 scroll-mt-20">
-          <BidPanel a={a} flash={flash} isSeller={isSeller} />
+          <BidPanel a={a} isSeller={isSeller} />
           <EstimateCard id={a.id} current={a.currentPrice} />
           {user && !isSeller && a.status === "ACTIVE" && <AgentPanel a={a} />}
         </div>
@@ -86,7 +86,7 @@ export default function AuctionPage() {
         <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-ink/90 backdrop-blur-md border-t border-seam px-4 pt-3 flex items-center gap-3"
           style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           <div className="flex-1 min-w-0">
-            <div className="price text-2xl leading-none">{inr(a.currentPrice)}</div>
+            <Odometer value={inr(a.currentPrice)} className="board text-brass text-3xl" />
             <div className="text-xs text-mist mt-1 flex items-center gap-1"><Countdown end={a.endTime} /> left, {a.bidCount} bids</div>
           </div>
           <Button onClick={() => document.getElementById("bid-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
@@ -119,7 +119,21 @@ function Gallery({ images, title }) {
   );
 }
 
-function BidPanel({ a, flash, isSeller }) {
+/** Rings the clock and says so when a late bid pushes the deadline back. */
+function useExtensionRing(count) {
+  const prev = useRef(count);
+  const [ring, setRing] = useState(0);
+  useEffect(() => {
+    if (count > prev.current) {
+      setRing((r) => r + 1);
+      toast("Late bid: the clock got 2 more minutes", { icon: <Timer className="size-4 text-brass" /> });
+    }
+    prev.current = count;
+  }, [count]);
+  return ring;
+}
+
+function BidPanel({ a, isSeller }) {
   const { user, refresh } = useAuth();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -129,6 +143,8 @@ function BidPanel({ a, flash, isSeller }) {
   const [confirmBuy, setConfirmBuy] = useState(false);
   const active = a.status === "ACTIVE";
   const min = Number(a.minNextBid ?? 0);
+  const ring = useExtensionRing(a.extensionCount);
+  const watchingNow = usePresence(a.id);
 
   useEffect(() => { if (min) setAmount((cur) => (!cur || Number(cur) < min ? String(min) : cur)); }, [min]);
 
@@ -167,6 +183,7 @@ function BidPanel({ a, flash, isSeller }) {
       <div className="flex items-center justify-between gap-3">
         <StatusChip status={a.myStatus ?? a.status} />
         <span className="flex items-center gap-3 text-[13px] text-haze">
+          {watchingNow > 0 && <span className="flex items-center gap-1 text-paper" title="People on this page right now"><Users className="size-3.5 text-win" />{watchingNow} here now</span>}
           <span className="flex items-center gap-1"><Eye className="size-3.5" />{a.viewCount}</span>
           <span className="flex items-center gap-1"><Heart className="size-3.5" />{a.watchCount}</span>
         </span>
@@ -174,7 +191,7 @@ function BidPanel({ a, flash, isSeller }) {
 
       <div className="mt-4">
         <div className="text-[13px] text-mist">{active ? (a.bidCount ? "Current bid" : "Opening bid") : a.status === "SOLD" ? "Sold for" : "Final price"}</div>
-        <div key={flash} className={clsx("price text-5xl sm:text-[3.5rem] leading-none mt-1", flash > 0 && "flash")}>{inr(a.finalPrice ?? a.currentPrice)}</div>
+        <Odometer value={inr(a.finalPrice ?? a.currentPrice)} className="board text-brass text-6xl sm:text-[4.25rem] mt-1" />
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mist">
           <span>{a.bidCount} bid{a.bidCount === 1 ? "" : "s"}</span>
           {a.leaderName && <span>Leading: <span className={a.leaderName === "You" ? "text-win font-medium" : "text-paper"}>{a.leaderName}</span></span>}
@@ -184,13 +201,18 @@ function BidPanel({ a, flash, isSeller }) {
 
       {active ? (
         <div className="mt-5">
-          <Countdown end={a.endTime} big />
+          <div key={ring} className={clsx("w-fit", ring > 0 && "extend-ring")}><Countdown end={a.endTime} big /></div>
           <p className="mt-2 text-[13px] text-haze flex items-center gap-1.5">
             <Timer className="size-3.5" />Ends {dateTime(a.endTime)}{a.extensionCount > 0 && <span className="text-brass">, extended {a.extensionCount}× by late bids</span>}
           </p>
         </div>
       ) : (
         <p className="mt-5 text-sm text-mist">{a.status === "SOLD" ? `Won by ${a.winnerName ?? "a bidder"} ${ago(a.endTime)}.` : `Ended ${ago(a.endTime)}.`}</p>
+      )}
+      {a.bidCount > 0 && (
+        <Link to={`/auctions/${a.id}/replay`} className="mt-3 inline-flex items-center gap-1.5 text-sm link">
+          <History className="size-4" />Replay every bid
+        </Link>
       )}
 
       {a.myStatus === "LEADING" && a.myMaxBid && (

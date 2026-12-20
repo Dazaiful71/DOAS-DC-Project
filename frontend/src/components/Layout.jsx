@@ -134,7 +134,7 @@ function Header() {
   const [mobile, setMobile] = useState(false);
   const loc = useLocation();
   useEffect(() => setMobile(false), [loc.pathname]);
-  const nav = [{ to: "/explore", label: "Explore" }, { to: "/sell", label: "Sell" }, ...(user?.role === "ADMIN" ? [{ to: "/admin", label: "Console" }] : [])];
+  const nav = [{ to: "/explore", label: "Explore" }, { to: "/sell", label: "Sell" }, { to: "/cluster", label: "Cluster" }, ...(user?.role === "ADMIN" ? [{ to: "/admin", label: "Console" }] : [])];
   return (
     <header className="sticky top-0 z-40 border-b border-seam/60 bg-ink/80 backdrop-blur-xl">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 h-16 flex items-center gap-4 sm:gap-6">
@@ -232,7 +232,7 @@ function Footer() {
         <div className="text-sm space-y-2">
           <div className="text-paper font-medium">How it works</div>
           <Link className="block text-mist hover:text-paper" to="/how-it-works">Proxy bidding and anti-sniping</Link>
-          <Link className="block text-mist hover:text-paper" to="/how-it-works#cluster">The cluster behind it</Link>
+          <Link className="block text-mist hover:text-paper" to="/cluster">Watch the cluster live</Link>
         </div>
       </div>
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 py-5 border-t border-seam/60">

@@ -67,6 +67,25 @@
   .panel { @apply bg-velvet/80 border border-seam/70 rounded-2xl backdrop-blur; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium; }
   .link { @apply text-brass hover:text-paper underline-offset-4 hover:underline transition-colors; }
+  /* Condensed scoreboard figures for prices and counters. */
+  .board { @apply font-display; font-stretch: 78%; font-weight: 720; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+  /* Odometer: every digit is a 0-9 strip that rolls to its value. */
+  .odometer { display: inline-flex; align-items: flex-start; line-height: 1; white-space: nowrap; }
+  .odo-wheel { position: relative; display: inline-block; height: 1.04em; overflow: hidden; }
+  .odo-sizer { visibility: hidden; display: block; height: 1.04em; }
+  .odo-strip { position: absolute; inset: 0 0 auto 0; display: flex; flex-direction: column;
+    transition: transform .75s cubic-bezier(.18, .85, .25, 1); }
+  .odo-strip > span { display: block; height: 1.04em; text-align: center; }
+  .odo-wheel:nth-last-child(2) .odo-strip { transition-delay: .04s; }
+  .odo-wheel:nth-last-child(3) .odo-strip { transition-delay: .08s; }
+  .odo-wheel:nth-last-child(4) .odo-strip { transition-delay: .12s; }
+  .odo-sep { display: inline-block; height: 1.04em; }
+
+  /* A late bid pushed the deadline back: the clock gets a brief brass ring. */
+  @keyframes extend-ring { 0% { box-shadow: 0 0 0 0 rgb(233 185 73 / .7); } 100% { box-shadow: 0 0 0 18px rgb(233 185 73 / 0); } }
+  .extend-ring { animation: extend-ring 1.1s ease-out 2; border-radius: 14px; }
+
   .scrollbar-none { scrollbar-width: none; }
   .scrollbar-none::-webkit-scrollbar { display: none; }
 }

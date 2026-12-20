@@ -12,14 +12,14 @@ import { Container } from "../components/Layout";
 import { Countdown } from "../components/Countdown";
 import { AuctionCard, CardGrid, CardSkeleton } from "../components/AuctionCard";
 import { Button } from "../components/ui";
+import { Odometer } from "../components/Odometer";
 
 function TheBlock({ lot }) {
   const qc = useQueryClient();
   const [a, setA] = useState(lot);
-  const [flash, setFlash] = useState(0);
   const bids = useQuery({ queryKey: ["bids", lot.id, 6], queryFn: () => api(`/api/auctions/${lot.id}/bids?limit=6`) });
   useEffect(() => setA(lot), [lot]);
-  useTopic(`/topic/auctions/${lot.id}`, (next) => { setA((prev) => ({ ...prev, ...next })); setFlash((f) => f + 1); });
+  useTopic(`/topic/auctions/${lot.id}`, (next) => { setA((prev) => ({ ...prev, ...next })); });
   useTopic(`/topic/auctions/${lot.id}/bids`, (b) => qc.setQueryData(["bids", lot.id, 6], (old = []) => [b, ...old.filter((x) => x.id !== b.id)].slice(0, 6)));
 
   return (
@@ -36,7 +36,7 @@ function TheBlock({ lot }) {
           <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="text-[13px] text-mist">Current bid, {a.bidCount} so far</div>
-              <div key={flash} className={clsx("price text-5xl sm:text-6xl leading-none mt-1", flash && "flash")}>{inr(a.currentPrice)}</div>
+              <Odometer value={inr(a.currentPrice)} className="board text-brass text-6xl sm:text-7xl mt-1" />
             </div>
             <Countdown end={a.endTime} big />
           </div>
@@ -210,7 +210,10 @@ export default function Home() {
           <div>
             <h2 className="text-3xl sm:text-[2.5rem] font-semibold leading-none">Built so the hammer price is never wrong</h2>
             <p className="text-mist mt-4 max-w-md">Three servers share the work. If one dies mid-auction, the others elect a new coordinator in seconds and carry on. Every bid gets a logical timestamp and a fencing token, and closing an auction is a two-phase commit across the cluster.</p>
-            <Link to="/how-it-works#cluster" className="inline-flex items-center gap-1 mt-5 link text-sm">See how the cluster works<ArrowUpRight className="size-4" /></Link>
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+              <Link to="/cluster" className="inline-flex items-center gap-1 link text-sm">Watch it live, and crash a server<ArrowUpRight className="size-4" /></Link>
+              <Link to="/how-it-works#cluster" className="inline-flex items-center gap-1 link text-sm">How the cluster works<ArrowUpRight className="size-4" /></Link>
+            </div>
           </div>
           <Stats />
         </section>
