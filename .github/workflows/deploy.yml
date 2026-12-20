@@ -1,0 +1,68 @@
+name: Deploy
+
+# Redeploys the live demo after CI passes on main. It does nothing until these repository secrets
+# exist (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST     public IP or hostname of the server
+#   DEPLOY_USER     SSH user, e.g. ubuntu
+#   DEPLOY_SSH_KEY  private key whose public half is in that user's ~/.ssh/authorized_keys
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that the server is configured
+        id: cfg
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$HOST" ]; then
+            echo "DEPLOY_HOST is not set, skipping deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pull and restart on the server
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "$KEY" > key
+          ssh -i key -o StrictHostKeyChecking=accept-new "$USER@$HOST" '
+            set -e
+            cd /opt/doas
+            git pull --ff-only
+            sudo docker compose --profile tls up -d --build
+            sudo docker image prune -f
+          '
+          rm -f key
+
+      - name: Smoke test
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "$KEY" > key
+          ssh -i key -o StrictHostKeyChecking=accept-new "$USER@$HOST" '
+            for i in $(seq 1 30); do
+              curl -fs http://localhost:8080/api/cluster/summary >/dev/null && { echo "Site is up"; exit 0; }
+              sleep 10
+            done
+            echo "Site did not come back within 5 minutes"; exit 1
+          '
+          rm -f key

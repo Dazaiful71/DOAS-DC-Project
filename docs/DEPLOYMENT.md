@@ -2,6 +2,26 @@
 
 The whole stack is one `docker compose` file: PostgreSQL, Redis, three auction nodes, the nginx front end and an optional Caddy for HTTPS. Any Linux host with Docker runs it.
 
+## Free, permanent hosting (Oracle Cloud Always Free)
+
+Oracle's Always Free tier includes an ARM machine with up to 4 cores and 24 GB of RAM that never expires, which is enough for the full three-node cluster plus Prometheus and Grafana. Together with a free DuckDNS name and Caddy's automatic HTTPS, the demo costs nothing.
+
+1. **Sign up** at [cloud.oracle.com](https://cloud.oracle.com/). Oracle asks for a card to verify you are a person; Always Free resources are never charged.
+2. **Create the VM:** Compute > Instances > Create instance. Image: Ubuntu 24.04. Shape: `VM.Standard.A1.Flex` with 2 OCPUs and 12 GB (or the full 4 and 24). Paste your SSH public key and create it. If Oracle reports "out of capacity", try another availability domain or try again later.
+3. **Open the ports:** on the instance's subnet, open its security list and add ingress rules for TCP 80 and 443 from `0.0.0.0/0`.
+4. **Get a name:** sign in at [duckdns.org](https://www.duckdns.org/), add a subdomain (for example `doas-demo`) and copy the token shown at the top.
+5. **Install:** SSH in (`ssh ubuntu@<public-ip>`) and run
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Dazaiful71/DOAS-DC-Project/main/deploy/oracle-free.sh | \
+     DOMAIN=doas-demo.duckdns.org DUCKDNS_TOKEN=<your-token> bash
+   ```
+
+   The script installs Docker, opens the VM's own firewall, keeps DuckDNS pointed at the server, writes a `.env` with fresh random secrets and starts everything with HTTPS. After a few minutes the site is live at `https://doas-demo.duckdns.org`.
+6. **Auto-deploy (optional):** in the GitHub repository add the secrets `DEPLOY_HOST` (the public IP), `DEPLOY_USER` (`ubuntu`) and `DEPLOY_SSH_KEY` (a private key allowed on the VM). From then on every push to `main` that passes CI redeploys the server (`.github/workflows/deploy.yml`).
+
+The rest of this guide covers any other Linux server.
+
 ## 1. A server
 
 | Size | Good for |
