@@ -52,7 +52,9 @@ echo "==> k6: $VUS bidders for $DURATION"
 MSYS_NO_PATHCONV=1 docker run --rm --network "$NET" -v "$(pwd -W 2>/dev/null || pwd)/loadtest:/scripts:ro" \
   -v "$(pwd -W 2>/dev/null || pwd)/$OUT:/results" \
   -e BASE_URL=http://web -e VUS="$VUS" -e DURATION="$DURATION" -e RUN_ID="$RUN_ID" \
-  grafana/k6:0.55.0 run --quiet /scripts/bids.js | tee "$OUT/k6.txt" || true
+  grafana/k6:0.55.0 run --quiet --log-output=stdout --log-format=raw /scripts/bids.js > "$OUT/k6.txt" 2>&1 || true
+grep -v '^ACK ' "$OUT/k6.txt" || true
+grep -o '^ACK [0-9a-f-]*' "$OUT/k6.txt" | cut -d' ' -f2 | sort -u > "$OUT/acked.txt" || true
 
 [ -n "${CHAOS_PID:-}" ] && wait "$CHAOS_PID" || true
 
@@ -63,7 +65,16 @@ sleep 45
 echo "==> Correctness checks"
 compose exec -T postgres psql -U auctionuser -d auctiondb -P pager=off -f - < loadtest/check.sql | tee "$OUT/check.txt"
 
-python loadtest/report.py "$OUT" | tee "$OUT/RESULTS.md"
+echo "==> Every acknowledged bid must be in the database"
+{
+  echo "CREATE TEMP TABLE acked(id uuid PRIMARY KEY);"
+  echo "COPY acked FROM STDIN;"
+  cat "$OUT/acked.txt"
+  echo '\.'
+  echo "SELECT (SELECT count(*) FROM acked) AS acknowledged, (SELECT count(*) FROM acked a WHERE NOT EXISTS (SELECT 1 FROM bids b WHERE b.id = a.id)) AS missing;"
+} | compose exec -T postgres psql -U auctionuser -d auctiondb -At -F ' ' | tail -n 1 | tee "$OUT/acked-check.txt"
+
+python loadtest/report.py "$OUT" "$(secs "$DURATION")" | tee "$OUT/RESULTS.md"
 
 if [ "${KEEP:-0}" != "1" ]; then
   echo "==> Removing the test cluster"
@@ -71,4 +82,5 @@ if [ "${KEEP:-0}" != "1" ]; then
 fi
 
 grep -q "FAIL" "$OUT/check.txt" && { echo "Correctness check FAILED"; exit 1; }
+[ "$(cut -d' ' -f2 "$OUT/acked-check.txt")" = "0" ] || { echo "Acknowledged bids are MISSING"; exit 1; }
 echo "All correctness checks passed."

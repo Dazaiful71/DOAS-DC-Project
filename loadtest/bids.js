@@ -102,6 +102,8 @@ export function bid(data) {
   if (r.status === 200) {
     accepted.add(1);
     bidLatency.add(r.timings.duration);
+    // Every bid the server acknowledged; run.sh checks each id is really in the database afterwards.
+    for (const b of r.json('placed') || []) console.log(`ACK ${b.id}`);
   } else if (r.status >= 400 && r.status < 500) {
     rejected.add(1, { code: (r.json('code') || String(r.status)) });
   } else {

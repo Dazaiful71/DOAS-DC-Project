@@ -9,7 +9,10 @@ from pathlib import Path
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "loadtest/results")
 summary = json.loads((out / "k6-summary.json").read_text())
 m = summary["metrics"]
-secs = summary["state"]["testRunDurationMs"] / 1000
+total_secs = summary["state"]["testRunDurationMs"] / 1000
+# Rates are over the bidding window, not k6's setup (registering users and listing lots).
+secs = float(sys.argv[2]) if len(sys.argv) > 2 else total_secs
+acked, missing = (out / "acked-check.txt").read_text().split()[:2] if (out / "acked-check.txt").exists() else ("?", "?")
 
 
 def val(name, key, default=0):
@@ -32,7 +35,7 @@ passed = sum(1 for c in checks if c[3] == "PASS")
 
 print(f"# Load test results\n")
 print(f"Run on {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC: 3 nodes, {int(val('vus_max', 'value'))} virtual bidders, "
-      f"{secs:.0f} s, {kills} nodes killed with SIGKILL during the run.\n")
+      f"{secs:.0f} s of bidding, {kills} nodes killed with SIGKILL during the run.\n")
 print("| Metric | Value |")
 print("|---|---|")
 print(f"| Bids accepted | **{accepted:,.0f}** ({accepted / secs:.1f} per second) |")
@@ -40,7 +43,7 @@ print(f"| Bids attempted | {attempted:,.0f} |")
 print(f"| Rejected by the rules (too low, already leading, closing) | {rejected:,.0f} |")
 print(f"| Failed (5xx or no answer, mostly on the node being killed) | {failed:,.0f} ({(failed / attempted * 100) if attempted else 0:.2f}%) |")
 print(f"| Accepted bid latency p50 / p95 / p99 | {val('bid_latency', 'med'):.0f} / {val('bid_latency', 'p(95)'):.0f} / {val('bid_latency', 'p(99)'):.0f} ms |")
-print(f"| HTTP requests | {val('http_reqs', 'count'):,.0f} ({val('http_reqs', 'rate'):.1f} per second) |")
+print(f"| Bids the server acknowledged / missing from the database afterwards | {int(acked):,} / **{missing}** |" if acked != "?" else "| Acknowledged bids checked | not run |")
 print(f"| Auctions closed by 2PC during the run | {val('auctions_closed', 'count'):.0f} |")
 if failovers:
     print(f"| Leader failovers measured | {len(failovers)} |")
